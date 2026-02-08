@@ -1,3 +1,7 @@
+---
+tags:
+    - user endpoints
+---
 # Getting Started Tutorial
 
 This [Getting Started Tutorial](#getting-started-tutorial) covers the basics.
@@ -12,7 +16,7 @@ First, set up [Authentication](../api/reference.md#authentication) as described 
 
 ## Step 2: First API Call
 
-Make your first API call using the [User Endpoints](../api/reference.md#user-endpoints).
+Make your first API call using the [user endpoints](../api/reference.md#user-endpoints).
 
 ## Troubleshooting
 

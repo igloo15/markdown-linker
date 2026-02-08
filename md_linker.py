@@ -7,25 +7,58 @@ Parses markdown files, extracts headers, and converts matching text into links t
 import re
 import os
 from pathlib import Path
-from typing import Dict, List, Tuple, Set
+from typing import Dict, List, Tuple, Set, Optional
 import argparse
+
+
+def get_frontmatter_end(content: str) -> int:
+    """
+    Find the end position of YAML front matter if it exists.
+
+    Returns:
+        The position where front matter ends (0 if no front matter exists)
+    """
+    # Front matter must start at the very beginning with ---
+    if not content.startswith('---\n') and not content.startswith('---\r\n'):
+        return 0
+
+    # Find the closing --- or ...
+    # Start searching after the opening ---
+    start_pos = content.find('\n') + 1
+
+    # Look for closing delimiter (--- or ...)
+    lines = content[start_pos:].split('\n')
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped == '---' or stripped == '...':
+            # Calculate position: start_pos + all previous lines + current line + newline
+            position = start_pos + sum(len(l) + 1 for l in lines[:i]) + len(line) + 1
+            return position
+
+    # No closing delimiter found, treat as no front matter
+    return 0
 
 
 def extract_headers(content: str) -> Dict[str, str]:
     """
-    Extract all headers from markdown content.
+    Extract all headers from markdown content, excluding YAML front matter.
     Returns a dictionary mapping header text to anchor links.
     """
     headers = {}
+
+    # Skip YAML front matter if present
+    frontmatter_end = get_frontmatter_end(content)
+    content_to_search = content[frontmatter_end:]
+
     # Match markdown headers (# Header, ## Header, etc.)
     header_pattern = r'^(#{1,6})\s+(.+)$'
-    
-    for match in re.finditer(header_pattern, content, re.MULTILINE):
+
+    for match in re.finditer(header_pattern, content_to_search, re.MULTILINE):
         header_text = match.group(2).strip()
         # Create GitHub-style anchor (lowercase, spaces to hyphens, remove special chars)
         anchor = create_anchor(header_text)
         headers[header_text] = anchor
-    
+
     return headers
 
 
@@ -48,22 +81,28 @@ def create_anchor(header_text: str) -> str:
     return anchor
 
 
-def find_and_replace_text(content: str, headers: Dict[str, str], 
+def find_and_replace_text(content: str, headers: Dict[str, str],
                           case_sensitive: bool = False,
                           whole_words_only: bool = True) -> str:
     """
     Find text matching headers and convert to markdown links.
-    
+    Skips YAML front matter if present.
+
     Args:
         content: The markdown content
         headers: Dictionary of header text to anchors
         case_sensitive: Whether to match case-sensitively
         whole_words_only: Whether to match whole words only
     """
+    # Skip YAML front matter if present
+    frontmatter_end = get_frontmatter_end(content)
+    frontmatter = content[:frontmatter_end]
+    content_to_process = content[frontmatter_end:]
+
     # Sort headers by length (longest first) to match longer phrases first
     sorted_headers = sorted(headers.items(), key=lambda x: len(x[0]), reverse=True)
-    
-    modified_content = content
+
+    modified_content = content_to_process
     
     for header_text, anchor in sorted_headers:
         # Skip very short headers to avoid over-matching
@@ -134,8 +173,9 @@ def find_and_replace_text(content: str, headers: Dict[str, str],
             return f'[{matched_text}]({anchor})'
         
         modified_content = re.sub(pattern, replace_match, modified_content, flags=flags)
-    
-    return modified_content
+
+    # Combine front matter (if any) with processed content
+    return frontmatter + modified_content
 
 
 def process_file(filepath: Path, case_sensitive: bool = False, 
@@ -245,6 +285,10 @@ def process_directory(directory: Path, pattern: str = '*.md',
         print(f"\nProcessing: {rel_display}")
         
         # Prepare headers for this file
+        # Read original content
+        with open(filepath, 'r', encoding='utf-8') as f:
+            original_content = f.read()
+
         if cross_file_linking and all_headers:
             headers_to_use = {}
             for header_text, (anchor, header_filepath) in all_headers.items():
@@ -255,23 +299,35 @@ def process_directory(directory: Path, pattern: str = '*.md',
                     # Different file - use relative path with fragment
                     rel_path = get_relative_path(filepath, header_filepath)
                     headers_to_use[header_text] = f'{rel_path}#{anchor}'
-            
+
             # Process with cross-file headers
-            with open(filepath, 'r', encoding='utf-8') as f:
-                content = f.read()
-            processed_content = find_and_replace_text(content, headers_to_use, 
+            processed_content = find_and_replace_text(original_content, headers_to_use,
                                                      case_sensitive, whole_words_only)
         else:
             # Process with same-file headers only
-            processed_content = process_file(filepath, case_sensitive, 
-                                            whole_words_only, False, None)
-        
-        if dry_run:
-            print(f"  [DRY RUN] Would update {rel_display}")
+            headers = extract_headers(original_content)
+            headers_to_use = {text: f'#{anchor}' for text, anchor in headers.items()}
+            processed_content = find_and_replace_text(original_content, headers_to_use,
+                                                     case_sensitive, whole_words_only)
+
+        # Check if content changed
+        if original_content != processed_content:
+            if dry_run:
+                # Count the number of changes
+                original_lines = original_content.splitlines()
+                processed_lines = processed_content.splitlines()
+                changes = sum(1 for o, p in zip(original_lines, processed_lines) if o != p)
+                changes += abs(len(original_lines) - len(processed_lines))
+                print(f"  [DRY RUN] Would modify {rel_display} (~{changes} line(s) changed)")
+            else:
+                with open(filepath, 'w', encoding='utf-8') as f:
+                    f.write(processed_content)
+                print(f"  ✓ Updated {rel_display}")
         else:
-            with open(filepath, 'w', encoding='utf-8') as f:
-                f.write(processed_content)
-            print(f"  ✓ Updated {rel_display}")
+            if dry_run:
+                print(f"  [DRY RUN] No changes needed for {rel_display}")
+            else:
+                print(f"  - No changes needed for {rel_display}")
 
 
 def main():
