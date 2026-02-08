@@ -18,10 +18,10 @@ A Python script that automatically converts text matching markdown headers into 
 
 ## Installation
 
-Simply download the `markdown_header_linker.py` script. No [installation](#installation) needed!
+Simply download the `md_linker.py` script. No [installation](#installation) needed!
 
 ```bash
-chmod +x markdown_header_linker.py
+chmod +x md_linker.py
 ```
 
 ## Usage
@@ -31,13 +31,13 @@ chmod +x markdown_header_linker.py
 Process all `.md` files in the current directory:
 
 ```bash
-python markdown_header_linker.py
+python md_linker.py
 ```
 
 ### Process a Specific Directory
 
 ```bash
-python markdown_header_linker.py -d /path/to/docs
+python md_linker.py -d /path/to/docs
 ```
 
 ### Command-Line Options
@@ -56,37 +56,37 @@ python markdown_header_linker.py -d /path/to/docs
 
 **Preview changes without modifying files:**
 ```bash
-python markdown_header_linker.py --dry-run
+python md_linker.py --dry-run
 ```
 
 **Recursively process all subdirectories:**
 ```bash
-python markdown_header_linker.py -r
+python md_linker.py -r
 ```
 
 **Recursively process with [cross-file linking](#cross-file-linking):**
 ```bash
-python markdown_header_linker.py -r --cross-file
+python md_linker.py -r --cross-file
 ```
 
 **Enable case-sensitive matching:**
 ```bash
-python markdown_header_linker.py --case-sensitive
+python md_linker.py --case-sensitive
 ```
 
 **Link to headers across multiple files:**
 ```bash
-python markdown_header_linker.py --cross-file
+python md_linker.py --cross-file
 ```
 
 **Process only files matching a pattern:**
 ```bash
-python markdown_header_linker.py -p "README*.md"
+python md_linker.py -p "README*.md"
 ```
 
 **Process a documentation folder recursively:**
 ```bash
-python markdown_header_linker.py -d ./docs -r --dry-run
+python md_linker.py -d ./docs -r --dry-run
 ```
 
 ## How It Works
@@ -159,7 +159,7 @@ When enabled with `--cross-file`, the script will:
 
 [Example](#example):
 ```bash
-python markdown_header_linker.py --cross-file
+python md_linker.py --cross-file
 ```
 
 If `guide.md` contains a header "[Installation](#installation)" and `readme.md` mentions "[Installation](#installation)", the script will create a link: `[Installation](guide.md#installation)`.
@@ -171,7 +171,7 @@ If `guide.md` contains a header "[Installation](#installation)" and `readme.md` 
 Always test with `--dry-run` first:
 
 ```bash
-python markdown_header_linker.py --dry-run
+python md_linker.py --dry-run
 ```
 
 This shows what would be changed without modifying any files.
